@@ -25,10 +25,10 @@ const SUGGESTIONS = [
 ];
 
 const COVERS = [
-  'https://images.pexels.com/photos/32109154/pexels-photo-32109154.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940',
-  'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=940',
-  'https://images.unsplash.com/photo-1519046904884-53103b34b206?w=940',
-  'https://images.pexels.com/photos/33948766/pexels-photo-33948766.jpeg',
+  'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=940&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1519046904884-53103b34b206?w=940&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=940&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=940&auto=format&fit=crop',
 ];
 
 export default function CreateTripScreen() {

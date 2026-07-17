@@ -74,6 +74,22 @@ export type Settlement = {
   members: Member[];
 };
 
+export type DiscoverPlace = {
+  id: string;
+  kind: 'place' | 'plan';
+  category: 'famous' | 'hidden' | 'nearby' | 'plans';
+  name: string;
+  region: string;
+  hook: string;
+  image: string;
+  distance_km?: number;
+  best_time?: string;
+  entry_fee?: string;
+  rating?: number;
+  tags?: string[];
+  itinerary?: any[];
+};
+
 export const api = {
   listTrips: () => req<Trip[]>('/trips'),
   getTrip: (id: string) => req<Trip>(`/trips/${id}`),
@@ -132,6 +148,19 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ trip_id, message, history }),
     }),
+
+  listDiscover: (category?: string) =>
+    req<{ items: DiscoverPlace[]; count: number }>(
+      `/discover${category && category !== 'all' ? `?category=${category}` : ''}`
+    ),
+  saveDiscover: (place_id: string, trip_id?: string | null, day: number = 1) =>
+    req<{ trip_id: string; created: boolean; item_id?: string }>(
+      '/discover/save',
+      {
+        method: 'POST',
+        body: JSON.stringify({ place_id, trip_id, day }),
+      }
+    ),
 
   listPins: (tripId: string) => req<any[]>(`/trips/${tripId}/pins`),
   addPin: (tripId: string, pin: any) =>

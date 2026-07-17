@@ -290,6 +290,11 @@ function AddExpenseModal({
           <View style={styles.sheetHandle} />
           <Text style={styles.sheetTitle}>Add expense</Text>
 
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingBottom: spacing.md }}
+          >
           <Text style={styles.fieldLabel}>Description</Text>
           <TextInput
             testID="expense-description"
@@ -376,6 +381,7 @@ function AddExpenseModal({
               <Text style={styles.saveBtnText}>Save expense</Text>
             )}
           </Pressable>
+          </ScrollView>
         </View>
       </KeyboardAvoidingView>
     </Modal>
