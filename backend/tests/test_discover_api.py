@@ -20,11 +20,12 @@ def client():
 
 
 # ---- Discover feed listing ----
-def test_discover_all_15_items(client):
+def test_discover_all_24_items(client):
+    # iteration 3: 12 plans + 12 places (5 famous + 4 hidden + 3 nearby)
     r = client.get(f"{API}/discover", timeout=STD)
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["count"] == 15, f"Expected 15 seed items, got {body['count']}"
+    assert body["count"] == 24, f"Expected 24 seed items, got {body['count']}"
     assert isinstance(body["items"], list)
     # every item has required fields
     for it in body["items"]:

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import * as ImagePicker from 'expo-image-picker';
 import {
   View,
   Text,
@@ -10,6 +11,7 @@ import {
   Modal,
   KeyboardAvoidingView,
   Platform,
+  Linking,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -147,6 +149,21 @@ export default function WalletScreen() {
               {settle.transactions.map((tx, idx) => {
                 const from = memberById[tx.from_member]?.name || 'Someone';
                 const to = memberById[tx.to_member]?.name || 'Someone';
+                async function payUpi() {
+                  haptic.light();
+                  try {
+                    const link = await api.upiLink(trip!.id, tx.from_member, tx.to_member, tx.amount);
+                    const ok = await Linking.canOpenURL(link.url);
+                    if (ok) {
+                      Linking.openURL(link.url);
+                    } else {
+                      // Fallback — device has no UPI app; open a webcal-style intent picker anyway.
+                      Linking.openURL(link.url).catch(() => {});
+                    }
+                  } catch (e) {
+                    haptic.warning();
+                  }
+                }
                 return (
                   <View key={idx} style={styles.settleRow}>
                     <View style={styles.settleAvatar}>
@@ -159,10 +176,15 @@ export default function WalletScreen() {
                       </Text>
                       <Text style={styles.settleAmt}>{formatCurrency(tx.amount, trip.currency)}</Text>
                     </View>
-                    <Ionicons name="arrow-forward" size={16} color={colors.brandPrimary} />
-                    <View style={styles.settleAvatar}>
-                      <Text style={styles.settleAvatarText}>{to.charAt(0).toUpperCase()}</Text>
-                    </View>
+                    <Pressable
+                      testID={`upi-pay-${idx}`}
+                      style={styles.upiBtn}
+                      onPress={payUpi}
+                      hitSlop={6}
+                    >
+                      <Ionicons name="phone-portrait" size={14} color={colors.onBrandPrimary} />
+                      <Text style={styles.upiText}>Pay</Text>
+                    </Pressable>
                   </View>
                 );
               })}
@@ -266,6 +288,51 @@ function AddExpenseModal({
   const [payerId, setPayerId] = useState(trip.members[0]?.id || '');
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [scanNote, setScanNote] = useState<string | null>(null);
+
+  async function scanReceipt() {
+    setErr(null);
+    setScanNote(null);
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setScanNote('Photo access is off — enter the expense manually below.');
+        return;
+      }
+      const pick = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        base64: true,
+        quality: 0.6,
+        allowsEditing: false,
+      });
+      if (pick.canceled) return;
+      const b64 = pick.assets?.[0]?.base64;
+      if (!b64) {
+        setScanNote('Could not read that photo. Try another one or enter manually.');
+        return;
+      }
+      setScanning(true);
+      const res = await api.receiptScan(b64);
+      setScanning(false);
+      if (!res.ok || !res.amount || (res.confidence ?? 0) < 0.4) {
+        haptic.warning();
+        setScanNote("Couldn't confidently read that receipt — please enter it manually below.");
+        return;
+      }
+      haptic.success();
+      if (res.merchant) setDescription(res.merchant);
+      if (res.amount) setAmount(String(res.amount));
+      const c = res.category as any;
+      if (c && ['food', 'transport', 'hotel', 'shopping', 'activity', 'other'].includes(c)) {
+        setCategory(c);
+      }
+      setScanNote('Prefilled from receipt — please review before saving.');
+    } catch (e) {
+      setScanning(false);
+      setScanNote('Receipt scan failed — please enter the expense manually.');
+    }
+  }
 
   async function save() {
     const amt = parseFloat(amount);
@@ -314,6 +381,22 @@ function AddExpenseModal({
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ paddingBottom: spacing.md }}
           >
+          <Pressable
+            testID="scan-receipt-btn"
+            style={styles.scanBtn}
+            onPress={scanReceipt}
+            disabled={scanning}
+          >
+            {scanning ? (
+              <ActivityIndicator color={colors.brandPrimary} />
+            ) : (
+              <>
+                <Ionicons name="scan-outline" size={16} color={colors.brandPrimary} />
+                <Text style={styles.scanText}>Scan receipt (AI prefill)</Text>
+              </>
+            )}
+          </Pressable>
+          {scanNote ? <Text style={styles.scanNote}>{scanNote}</Text> : null}
           <Text style={styles.fieldLabel}>Description</Text>
           <TextInput
             testID="expense-description"
@@ -504,6 +587,18 @@ const styles = StyleSheet.create({
   settleText: { fontSize: fontSizes.base, color: colors.onSurface },
   settleAmt: { fontSize: fontSizes.base, color: colors.brandPrimary, fontWeight: '800', marginTop: 2 },
 
+  upiBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.brandPrimary,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.pill,
+    minHeight: 36,
+  },
+  upiText: { color: colors.onBrandPrimary, fontWeight: '700', fontSize: fontSizes.subhead },
+
   filterRow: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -592,6 +687,20 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
     marginBottom: spacing.lg,
   },
+  scanBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: colors.brandTertiary,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radius.pill,
+    marginBottom: spacing.sm,
+    minHeight: 40,
+  },
+  scanText: { color: colors.brandPrimary, fontWeight: '700', fontSize: fontSizes.subhead },
+  scanNote: { fontSize: fontSizes.caption, color: colors.muted, marginBottom: spacing.md, textAlign: 'center' },
   fieldLabel: { fontSize: 11, color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6, fontWeight: '700' },
   field: {
     backgroundColor: colors.surfaceSecondary,

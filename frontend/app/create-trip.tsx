@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -14,9 +14,10 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
-import { api } from '@/src/api';
+import { api, DiscoverPlace } from '@/src/api';
 import { colors, spacing, radius, fontSizes, formatCurrency, categoryMeta } from '@/src/theme';
 import { haptic } from '@/src/haptics';
+import { TemplateRail } from '@/src/components/TemplateCard';
 
 const SUGGESTIONS = [
   '4 friends, Goa, 5 days, ₹30,000 total, from Chennai',
@@ -39,6 +40,36 @@ export default function CreateTripScreen() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [templates, setTemplates] = useState<DiscoverPlace[]>([]);
+  const [tplStatus, setTplStatus] = useState<'loading' | 'ok' | 'error'>('loading');
+
+  async function loadTemplates() {
+    setTplStatus('loading');
+    try {
+      const res = await api.listDiscover('plans');
+      setTemplates(res.items);
+      setTplStatus('ok');
+    } catch (e) {
+      setTplStatus('error');
+    }
+  }
+
+  useEffect(() => { loadTemplates(); }, []);
+
+  async function useTemplate(tpl: DiscoverPlace) {
+    setSaving(true);
+    try {
+      const res = await api.saveDiscover(tpl.id, null);
+      haptic.success();
+      // Opens draft trip; itinerary is editable + reorderable there.
+      router.replace(`/trip/${res.trip_id}` as any);
+    } catch (e) {
+      haptic.warning();
+      setError('Could not create draft from template.');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function generate() {
     if (!prompt.trim()) return;
@@ -138,6 +169,22 @@ export default function CreateTripScreen() {
 
           {!plan && !loading && (
             <>
+              <Text style={[styles.sectionTitle, styles.templateSectionTitle]}>
+                Start from a template
+              </Text>
+              <Text style={styles.templateSub}>
+                Ready-made itineraries you can edit and save as your own.
+              </Text>
+              <View style={styles.templateWrap}>
+                <TemplateRail
+                  plans={templates}
+                  loading={tplStatus === 'loading'}
+                  error={tplStatus === 'error'}
+                  onSelect={useTemplate}
+                  onRetry={loadTemplates}
+                />
+              </View>
+
               <Text style={styles.sectionTitle}>Try a suggestion</Text>
               {SUGGESTIONS.map((s) => (
                 <Pressable
@@ -318,6 +365,9 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
     marginTop: spacing.lg,
   },
+  templateSectionTitle: { marginTop: 0, marginBottom: 4 },
+  templateSub: { fontSize: fontSizes.subhead, color: colors.muted, marginBottom: spacing.sm },
+  templateWrap: { marginHorizontal: -spacing.lg, marginBottom: spacing.md },
   suggestion: {
     flexDirection: 'row',
     alignItems: 'center',

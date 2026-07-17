@@ -6,7 +6,6 @@ import {
   ScrollView,
   Pressable,
   RefreshControl,
-  ActivityIndicator,
   Modal,
   KeyboardAvoidingView,
   Platform,
@@ -18,24 +17,29 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api, DiscoverPlace, Trip } from '@/src/api';
-import { colors, spacing, radius, fontSizes } from '@/src/theme';
+import { colors, spacing, radius, fontSizes, shadow } from '@/src/theme';
 import { haptic } from '@/src/haptics';
 
 type FilterKey = 'all' | 'famous' | 'hidden' | 'nearby' | 'plans';
 
-const FILTERS: { key: FilterKey; label: string; icon: string }[] = [
-  { key: 'all', label: 'For you', icon: 'sparkles' },
-  { key: 'famous', label: 'Famous', icon: 'star' },
-  { key: 'hidden', label: 'Hidden gems', icon: 'diamond' },
-  { key: 'nearby', label: 'Nearby', icon: 'locate' },
-  { key: 'plans', label: 'Plans', icon: 'map' },
+const FILTERS: { key: FilterKey; label: string }[] = [
+  { key: 'all', label: 'For you' },
+  { key: 'famous', label: 'Famous' },
+  { key: 'hidden', label: 'Hidden gems' },
+  { key: 'nearby', label: 'Nearby' },
+  { key: 'plans', label: 'Plans' },
 ];
 
+// Cards are sized so ~1.5 fit on a standard 390pt-wide iPhone
+// (image 260 + info 100 = 360pt total). Combined with 12pt gap that
+// gives one full card + ~150pt of next card visible.
+const CARD_HEIGHT = 360;
+const CARD_IMG = 260;
+
 export default function DiscoverScreen() {
-  const router = useRouter();
   const [filter, setFilter] = useState<FilterKey>('all');
   const [items, setItems] = useState<DiscoverPlace[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState<'loading' | 'ok' | 'error'>('loading');
   const [refreshing, setRefreshing] = useState(false);
   const [selected, setSelected] = useState<DiscoverPlace | null>(null);
 
@@ -43,15 +47,18 @@ export default function DiscoverScreen() {
     try {
       const res = await api.listDiscover(filter);
       setItems(res.items);
+      setStatus('ok');
     } catch (e) {
-      console.log('discover err', e);
+      setStatus('error');
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
   }, [filter]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    setStatus('loading');
+    load();
+  }, [load]);
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -60,7 +67,6 @@ export default function DiscoverScreen() {
         <Text style={styles.title}>Where to next?</Text>
       </View>
 
-      {/* Sticky filter row */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -74,13 +80,9 @@ export default function DiscoverScreen() {
               key={f.key}
               testID={`filter-${f.key}`}
               style={[styles.chip, active && styles.chipActive]}
-              onPress={() => setFilter(f.key)}
+              onPress={() => { haptic.tap(); setFilter(f.key); }}
+              hitSlop={8}
             >
-              <Ionicons
-                name={f.icon as any}
-                size={14}
-                color={active ? colors.onBrandPrimary : colors.onSurface}
-              />
               <Text style={[styles.chipText, active && styles.chipTextActive]}>
                 {f.label}
               </Text>
@@ -100,15 +102,35 @@ export default function DiscoverScreen() {
           />
         }
       >
-        {loading ? (
-          <ActivityIndicator color={colors.brandPrimary} style={{ marginTop: 40 }} />
-        ) : items.length === 0 ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptyText}>Nothing here yet — try another filter.</Text>
+        {status === 'loading' && <Skeletons />}
+
+        {status === 'error' && (
+          <View style={styles.errorBox} testID="discover-error">
+            <Ionicons name="cloud-offline-outline" size={32} color={colors.muted} />
+            <Text style={styles.errorTitle}>{"Couldn't load Discover"}</Text>
+            <Text style={styles.errorSub}>Check your connection and try again.</Text>
+            <Pressable
+              testID="discover-retry"
+              style={styles.retryBtn}
+              onPress={() => { setStatus('loading'); load(); }}
+            >
+              <Ionicons name="refresh" size={16} color={colors.onBrandPrimary} />
+              <Text style={styles.retryText}>Retry</Text>
+            </Pressable>
           </View>
-        ) : (
-          items.map((p) => <DiscoverCard key={p.id} place={p} onPress={() => setSelected(p)} />)
         )}
+
+        {status === 'ok' && items.length === 0 && (
+          <View style={styles.emptyBox} testID="discover-empty">
+            <Text style={styles.emptyTitle}>Nothing here yet</Text>
+            <Text style={styles.emptySub}>Try another filter to see more places.</Text>
+          </View>
+        )}
+
+        {status === 'ok' &&
+          items.map((p) => (
+            <DiscoverCard key={p.id} place={p} onPress={() => setSelected(p)} />
+          ))}
         <View style={{ height: spacing.xxxl }} />
       </ScrollView>
 
@@ -131,25 +153,77 @@ function DiscoverCard({
       style={styles.card}
       onPress={() => { haptic.tap(); onPress(); }}
     >
-      <Image source={place.image} style={styles.cardImg} contentFit="cover" transition={200} />
-      <LinearGradient
-        colors={['rgba(44,43,42,0)', 'rgba(44,43,42,0.85)']}
-        style={styles.cardScrim}
-      />
-      {isPlan ? (
-        <View style={styles.cardBadgeRow}>
-          <View style={[styles.badge, { backgroundColor: colors.brandPrimary }]}>
+      {/* Image + scrim */}
+      <View style={styles.cardImgWrap}>
+        <Image
+          source={place.image}
+          style={styles.cardImg}
+          contentFit="cover"
+          transition={200}
+        />
+        <LinearGradient
+          colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']}
+          style={styles.cardScrim}
+        />
+        {isPlan ? (
+          <View style={styles.badgeTop}>
             <Ionicons name="map" size={11} color="#fff" />
-            <Text style={styles.badgeText}>Plan</Text>
+            <Text style={styles.badgeTopText}>Plan</Text>
           </View>
+        ) : null}
+        {place.rating != null && (
+          <View style={styles.ratingTop}>
+            <Ionicons name="star" size={11} color={colors.warning} />
+            <Text style={styles.ratingTopText}>{place.rating.toFixed(1)}</Text>
+          </View>
+        )}
+        <View style={styles.cardImgFooter}>
+          <Text style={styles.cardRegion}>{place.region.toUpperCase()}</Text>
+          <Text style={styles.cardTitle} numberOfLines={1}>{place.name}</Text>
         </View>
-      ) : null}
-      <View style={styles.cardBody}>
-        <Text style={styles.cardRegion}>{place.region}</Text>
-        <Text style={styles.cardTitle} numberOfLines={2}>{place.name}</Text>
-        <Text style={styles.cardHook} numberOfLines={2}>{place.hook}</Text>
+      </View>
+
+      {/* Info strip */}
+      <View style={styles.cardInfo}>
+        <Text style={styles.cardHook} numberOfLines={1}>{place.hook}</Text>
+        <View style={styles.metaRow}>
+          {place.distance_km != null && (
+            <MetaItem icon="walk-outline" text={`${place.distance_km} km`} />
+          )}
+          {place.best_time && (
+            <MetaItem icon="time-outline" text={place.best_time} />
+          )}
+          {place.entry_fee && (
+            <MetaItem icon="pricetag-outline" text={place.entry_fee} />
+          )}
+        </View>
       </View>
     </Pressable>
+  );
+}
+
+function MetaItem({ icon, text }: { icon: any; text: string }) {
+  return (
+    <View style={styles.metaItem}>
+      <Ionicons name={icon} size={12} color={colors.muted} />
+      <Text style={styles.metaText} numberOfLines={1}>{text}</Text>
+    </View>
+  );
+}
+
+function Skeletons() {
+  return (
+    <View testID="discover-skeleton">
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={[styles.card, { backgroundColor: colors.surfaceSecondary }]}>
+          <View style={[styles.cardImgWrap, styles.skelBlock]} />
+          <View style={styles.cardInfo}>
+            <View style={[styles.skelLine, { width: '70%' }]} />
+            <View style={[styles.skelLine, { width: '40%', marginTop: 6 }]} />
+          </View>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -203,15 +277,10 @@ function PlaceSheet({
         <View style={styles.sheet}>
           <ScrollView showsVerticalScrollIndicator={false}>
             <View style={styles.sheetHeader}>
-              <Image
-                source={place.image}
-                style={styles.sheetImg}
-                contentFit="cover"
-                transition={200}
-              />
+              <Image source={place.image} style={styles.sheetImg} contentFit="cover" />
               <LinearGradient
-                colors={['rgba(44,43,42,0)', 'rgba(44,43,42,0.85)']}
-                style={styles.cardScrim}
+                colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.65)']}
+                style={styles.sheetScrim}
               />
               <Pressable
                 testID="sheet-close"
@@ -222,10 +291,7 @@ function PlaceSheet({
                 <Ionicons name="close" size={22} color="#fff" />
               </Pressable>
               <View style={styles.sheetTitleWrap}>
-                <View style={[styles.badge, { alignSelf: 'flex-start' }]}>
-                  <Ionicons name="location" size={11} color={colors.brandPrimary} />
-                  <Text style={[styles.badgeText, { color: colors.onSurface }]}>{place.region}</Text>
-                </View>
+                <Text style={styles.sheetRegion}>{place.region.toUpperCase()}</Text>
                 <Text style={styles.sheetTitle}>{place.name}</Text>
               </View>
             </View>
@@ -235,32 +301,21 @@ function PlaceSheet({
 
               <View style={styles.metaGrid}>
                 {place.distance_km != null && (
-                  <View style={styles.metaBox}>
-                    <Ionicons name="walk" size={16} color={colors.brandPrimary} />
-                    <Text style={styles.metaBoxLabel}>Distance</Text>
-                    <Text style={styles.metaBoxValue}>{place.distance_km} km</Text>
-                  </View>
+                  <MetaBox icon="walk" label="Distance" value={`${place.distance_km} km`} />
                 )}
                 {place.best_time && (
-                  <View style={styles.metaBox}>
-                    <Ionicons name="time" size={16} color={colors.brandPrimary} />
-                    <Text style={styles.metaBoxLabel}>Best time</Text>
-                    <Text style={styles.metaBoxValue}>{place.best_time}</Text>
-                  </View>
+                  <MetaBox icon="time" label="Best time" value={place.best_time} />
                 )}
                 {place.entry_fee && (
-                  <View style={styles.metaBox}>
-                    <Ionicons name="pricetag" size={16} color={colors.brandPrimary} />
-                    <Text style={styles.metaBoxLabel}>Entry</Text>
-                    <Text style={styles.metaBoxValue}>{place.entry_fee}</Text>
-                  </View>
+                  <MetaBox icon="pricetag" label="Entry" value={place.entry_fee} />
                 )}
                 {place.rating != null && (
-                  <View style={styles.metaBox}>
-                    <Ionicons name="star" size={16} color={colors.warning} />
-                    <Text style={styles.metaBoxLabel}>Rating</Text>
-                    <Text style={styles.metaBoxValue}>{place.rating.toFixed(1)}</Text>
-                  </View>
+                  <MetaBox
+                    icon="star"
+                    label="Rating"
+                    value={place.rating.toFixed(1)}
+                    iconColor={colors.warning}
+                  />
                 )}
               </View>
 
@@ -270,16 +325,14 @@ function PlaceSheet({
                   {place.itinerary.map((day: any) => (
                     <View key={day.day} style={styles.planDay}>
                       <View style={styles.planDayHeader}>
-                        <View style={styles.dayPill}>
-                          <Text style={styles.dayPillText}>Day {day.day}</Text>
-                        </View>
+                        <Text style={styles.dayPill}>DAY {day.day}</Text>
                         <Text style={styles.planDayTitle}>{day.title}</Text>
                       </View>
                       {(day.items || []).map((it: any, idx: number) => (
                         <View key={idx} style={styles.planItem}>
                           <View style={styles.planItemDot} />
                           <Text style={styles.planItemText}>
-                            <Text style={{ fontWeight: '700' }}>{it.time || '—'}</Text>{' '}
+                            <Text style={{ fontWeight: '600' }}>{it.time || '—'}</Text>{' '}
                             {it.title}
                           </Text>
                         </View>
@@ -298,11 +351,9 @@ function PlaceSheet({
 
               {error && <Text style={styles.errText}>{error}</Text>}
 
-              <Text style={styles.sectionTitle}>
-                {isPlan ? 'Save as a new trip' : 'Save to trip'}
-              </Text>
               {!isPlan && trips.length > 0 && (
                 <>
+                  <Text style={styles.sectionTitle}>Add to a trip</Text>
                   {trips.map((t) => (
                     <Pressable
                       key={t.id}
@@ -318,27 +369,22 @@ function PlaceSheet({
                         <Text style={styles.tripPickName}>{t.name}</Text>
                         <Text style={styles.tripPickDest}>{t.destination}</Text>
                       </View>
-                      <Ionicons name="add-circle" size={22} color={colors.brandPrimary} />
+                      <Ionicons name="add-circle-outline" size={22} color={colors.brandPrimary} />
                     </Pressable>
                   ))}
                 </>
               )}
+
               <Pressable
                 testID="save-to-new-trip"
                 style={[styles.primaryBtn, saving && { opacity: 0.5 }]}
                 disabled={saving}
                 onPress={() => save(null)}
               >
-                {saving ? (
-                  <ActivityIndicator color={colors.onBrandPrimary} />
-                ) : (
-                  <>
-                    <Ionicons name="add" size={18} color={colors.onBrandPrimary} />
-                    <Text style={styles.primaryBtnText}>
-                      {isPlan ? 'Use this plan (create trip)' : 'Save to new trip'}
-                    </Text>
-                  </>
-                )}
+                <Ionicons name="add" size={18} color={colors.onBrandPrimary} />
+                <Text style={styles.primaryBtnText}>
+                  {isPlan ? 'Use this plan' : 'Save to new trip'}
+                </Text>
               </Pressable>
               <View style={{ height: spacing.xxxl }} />
             </View>
@@ -349,6 +395,26 @@ function PlaceSheet({
   );
 }
 
+function MetaBox({
+  icon,
+  label,
+  value,
+  iconColor,
+}: {
+  icon: any;
+  label: string;
+  value: string;
+  iconColor?: string;
+}) {
+  return (
+    <View style={styles.metaBox}>
+      <Ionicons name={icon} size={16} color={iconColor || colors.brandPrimary} />
+      <Text style={styles.metaBoxLabel}>{label}</Text>
+      <Text style={styles.metaBoxValue} numberOfLines={1}>{value}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surface },
   header: {
@@ -356,148 +422,173 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,
   },
-  eyebrow: { fontSize: fontSizes.sm, color: colors.muted, marginBottom: 2 },
-  title: { fontSize: 28, fontWeight: '800', color: colors.onSurface, letterSpacing: -0.5 },
-  headerCta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.brandPrimary,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
-    borderRadius: radius.pill,
+  eyebrow: { fontSize: fontSizes.subhead, color: colors.muted, marginBottom: 4 },
+  title: {
+    fontSize: fontSizes.title,
+    fontWeight: '700',
+    color: colors.onSurface,
+    letterSpacing: -0.6,
+    lineHeight: 34,
   },
-  headerCtaText: { color: colors.onBrandPrimary, fontWeight: '700', fontSize: fontSizes.base },
 
   chipsRow: { maxHeight: 56, marginTop: spacing.sm, marginBottom: spacing.sm },
-  chipsContent: { paddingHorizontal: spacing.lg, gap: spacing.sm, alignItems: 'center', paddingVertical: spacing.sm },
+  chipsContent: {
+    paddingHorizontal: spacing.lg,
+    gap: spacing.sm,
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+  },
   chip: {
     height: 36,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.md + 2,
     borderRadius: radius.pill,
     backgroundColor: colors.surfaceSecondary,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
     flexShrink: 0,
   },
   chipActive: { backgroundColor: colors.onSurface, borderColor: colors.onSurface },
-  chipText: { fontSize: fontSizes.base, color: colors.onSurface, fontWeight: '600' },
+  chipText: { fontSize: fontSizes.subhead, color: colors.onSurface, fontWeight: '600' },
   chipTextActive: { color: colors.onSurfaceInverse },
 
   scroll: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
-  empty: { paddingVertical: 80, alignItems: 'center' },
-  emptyText: { color: colors.muted, fontSize: fontSizes.base },
-
   card: {
-    height: 260,
+    height: CARD_HEIGHT,
     borderRadius: radius.lg,
     overflow: 'hidden',
-    marginBottom: spacing.lg,
-    backgroundColor: colors.surfaceTertiary,
+    marginBottom: spacing.md,
+    backgroundColor: colors.surfaceSecondary,
+    ...shadow.soft,
   },
+  cardImgWrap: { height: CARD_IMG, backgroundColor: colors.surfaceTertiary },
   cardImg: { ...StyleSheet.absoluteFillObject },
   cardScrim: { ...StyleSheet.absoluteFillObject },
-  cardBadgeRow: {
+  badgeTop: {
     position: 'absolute',
     top: spacing.md,
     left: spacing.md,
-    right: spacing.md,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  badge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FFFFFFEE',
+    backgroundColor: colors.brandPrimary,
     paddingHorizontal: spacing.sm + 2,
     paddingVertical: 4,
     borderRadius: radius.pill,
   },
-  badgeText: { color: '#fff', fontSize: fontSizes.sm, fontWeight: '700' },
-  ratingBadge: {
+  badgeTopText: { color: '#fff', fontSize: fontSizes.caption, fontWeight: '700' },
+  ratingTop: {
+    position: 'absolute',
+    top: spacing.md,
+    right: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: '#FFFFFFEE',
+    backgroundColor: '#FFFFFFF0',
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
     borderRadius: radius.pill,
   },
-  ratingText: { color: colors.onSurface, fontWeight: '700', fontSize: fontSizes.sm },
-
-  cardBody: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: spacing.xl },
+  ratingTopText: { color: colors.onSurface, fontWeight: '700', fontSize: fontSizes.caption },
+  cardImgFooter: {
+    position: 'absolute',
+    left: spacing.lg,
+    right: spacing.lg,
+    bottom: spacing.md,
+  },
   cardRegion: {
-    color: 'rgba(255,255,255,0.85)',
-    fontSize: fontSizes.sm,
-    fontWeight: '600',
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-    marginBottom: 6,
+    color: 'rgba(255,255,255,0.9)',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    marginBottom: 4,
   },
   cardTitle: {
     color: '#fff',
-    fontSize: 26,
-    fontWeight: '800',
+    fontSize: fontSizes.heading,
+    fontWeight: '700',
     letterSpacing: -0.3,
-    marginBottom: spacing.xs,
+  },
+
+  cardInfo: {
+    flex: 1,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    justifyContent: 'center',
   },
   cardHook: {
-    color: 'rgba(255,255,255,0.9)',
-    fontSize: fontSizes.base,
-    lineHeight: 20,
+    fontSize: fontSizes.subhead,
+    color: colors.onSurface,
+    marginBottom: spacing.sm,
   },
-  cardMetaRow: { flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap' },
-  cardMeta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  cardMetaText: { color: '#fff', fontSize: fontSizes.sm, fontWeight: '600' },
+  metaRow: { flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap' },
+  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  metaText: { fontSize: fontSizes.caption, color: colors.muted, fontWeight: '500' },
+
+  // Skeleton
+  skelBlock: { backgroundColor: colors.surfaceTertiary },
+  skelLine: {
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: colors.surfaceTertiary,
+  },
+
+  // Error / empty
+  errorBox: { alignItems: 'center', paddingVertical: 80, gap: spacing.sm },
+  errorTitle: { fontSize: fontSizes.heading, fontWeight: '700', color: colors.onSurface, marginTop: spacing.sm },
+  errorSub: { fontSize: fontSizes.subhead, color: colors.muted, marginBottom: spacing.lg },
+  retryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.brandPrimary,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderRadius: radius.pill,
+    minHeight: 44,
+  },
+  retryText: { color: colors.onBrandPrimary, fontWeight: '700', fontSize: fontSizes.body },
+  emptyBox: { alignItems: 'center', paddingVertical: 80 },
+  emptyTitle: { fontSize: fontSizes.heading, fontWeight: '700', color: colors.onSurface },
+  emptySub: { fontSize: fontSizes.subhead, color: colors.muted, marginTop: 4 },
 
   // Sheet
   sheetRoot: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.55)' },
   sheet: {
     backgroundColor: colors.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
     maxHeight: '92%',
     overflow: 'hidden',
   },
   sheetHeader: { height: 240, backgroundColor: colors.surfaceTertiary },
   sheetImg: { ...StyleSheet.absoluteFillObject },
+  sheetScrim: { ...StyleSheet.absoluteFillObject },
   sheetClose: {
     position: 'absolute',
     top: spacing.md,
     right: spacing.md,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: 'rgba(0,0,0,0.45)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   sheetTitleWrap: { position: 'absolute', bottom: spacing.lg, left: spacing.lg, right: spacing.lg },
-  sheetTitle: {
-    color: '#fff',
-    fontSize: 26,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-    marginTop: spacing.sm,
+  sheetRegion: {
+    color: 'rgba(255,255,255,0.9)',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    marginBottom: 6,
   },
+  sheetTitle: { color: '#fff', fontSize: fontSizes.title, fontWeight: '700', letterSpacing: -0.4 },
   sheetBody: { padding: spacing.lg },
-  sheetHook: {
-    fontSize: fontSizes.lg,
-    color: colors.onSurface,
-    lineHeight: 22,
-    marginBottom: spacing.lg,
-  },
-  metaGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
-  },
+  sheetHook: { fontSize: fontSizes.body, color: colors.onSurface, lineHeight: 24, marginBottom: spacing.lg },
+  metaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
   metaBox: {
     width: '48%',
     padding: spacing.md,
@@ -506,11 +597,18 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
-  metaBoxLabel: { fontSize: 11, color: colors.muted, marginTop: 4, textTransform: 'uppercase', letterSpacing: 0.5 },
-  metaBoxValue: { fontSize: fontSizes.base, color: colors.onSurface, fontWeight: '700', marginTop: 2 },
+  metaBoxLabel: {
+    fontSize: 11,
+    color: colors.muted,
+    marginTop: 4,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    fontWeight: '600',
+  },
+  metaBoxValue: { fontSize: fontSizes.body, color: colors.onSurface, fontWeight: '600', marginTop: 2 },
 
   sectionTitle: {
-    fontSize: fontSizes.lg,
+    fontSize: fontSizes.heading,
     fontWeight: '700',
     color: colors.onSurface,
     marginTop: spacing.md,
@@ -519,22 +617,19 @@ const styles = StyleSheet.create({
   planDay: { marginBottom: spacing.lg },
   planDayHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
   dayPill: {
-    backgroundColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+    color: colors.brandPrimary,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: 3,
     borderRadius: radius.sm,
+    fontSize: 11,
+    fontWeight: '800',
+    overflow: 'hidden',
   },
-  dayPillText: { color: colors.onBrandPrimary, fontSize: 11, fontWeight: '800', textTransform: 'uppercase' },
-  planDayTitle: { flex: 1, fontSize: fontSizes.lg, fontWeight: '700', color: colors.onSurface },
-  planItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: 6,
-    paddingLeft: spacing.sm,
-  },
-  planItemDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.brandPrimary },
-  planItemText: { flex: 1, fontSize: fontSizes.base, color: colors.onSurfaceTertiary },
+  planDayTitle: { flex: 1, fontSize: fontSizes.body, fontWeight: '600', color: colors.onSurface },
+  planItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 6 },
+  planItemDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.borderStrong },
+  planItemText: { flex: 1, fontSize: fontSizes.subhead, color: colors.onSurfaceSecondary },
 
   disclaimer: {
     flexDirection: 'row',
@@ -545,9 +640,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     marginBottom: spacing.md,
   },
-  disclaimerText: { flex: 1, fontSize: fontSizes.sm, color: colors.onSurfaceTertiary },
+  disclaimerText: { flex: 1, fontSize: fontSizes.caption, color: colors.onSurfaceSecondary },
 
-  errText: { color: colors.error, fontSize: fontSizes.base, marginBottom: spacing.sm },
+  errText: { color: colors.error, fontSize: fontSizes.subhead, marginBottom: spacing.sm },
 
   tripPickRow: {
     flexDirection: 'row',
@@ -559,6 +654,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     marginBottom: spacing.sm,
+    minHeight: 44,
   },
   tripPickIcon: {
     width: 36,
@@ -568,18 +664,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tripPickName: { fontSize: fontSizes.base, color: colors.onSurface, fontWeight: '700' },
-  tripPickDest: { fontSize: fontSizes.sm, color: colors.muted, marginTop: 2 },
+  tripPickName: { fontSize: fontSizes.body, color: colors.onSurface, fontWeight: '600' },
+  tripPickDest: { fontSize: fontSizes.caption, color: colors.muted, marginTop: 2 },
 
   primaryBtn: {
-    marginTop: spacing.sm,
+    marginTop: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
     backgroundColor: colors.brandPrimary,
     paddingVertical: spacing.md + 2,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
+    minHeight: 48,
   },
-  primaryBtnText: { color: colors.onBrandPrimary, fontWeight: '700', fontSize: fontSizes.lg },
+  primaryBtnText: { color: colors.onBrandPrimary, fontWeight: '700', fontSize: fontSizes.body },
 });

@@ -74,6 +74,18 @@ export type Settlement = {
   members: Member[];
 };
 
+export type CopilotSuggestion = {
+  key: string;
+  signal: 'budget' | 'meal_gap';
+  priority: number;
+  title: string;
+  body: string;
+  accept_label: string;
+  accept_action:
+    | { type: 'open_wallet' }
+    | { type: 'ask_assistant'; prompt: string };
+};
+
 export type DiscoverPlace = {
   id: string;
   kind: 'place' | 'plan';
@@ -88,6 +100,11 @@ export type DiscoverPlace = {
   rating?: number;
   tags?: string[];
   itinerary?: any[];
+  hidden_gem_score?: number;
+  crowd_best?: 'morning' | 'afternoon' | 'evening' | 'night';
+  duration_days?: number;
+  vibes?: string[];
+  est_cost_inr?: number;
 };
 
 export const api = {
@@ -147,6 +164,42 @@ export const api = {
     req<{ reply: string }>('/ai/assistant', {
       method: 'POST',
       body: JSON.stringify({ trip_id, message, history }),
+    }),
+
+  copilotSuggestions: (trip_id: string, day: number = 1, now_hhmm?: string) => {
+    const qs = new URLSearchParams({ day: String(day) });
+    if (now_hhmm) qs.set('now_hhmm', now_hhmm);
+    return req<{ trip_id: string; day: number; suggestions: CopilotSuggestion[] }>(
+      `/trips/${trip_id}/copilot/suggestions?${qs.toString()}`
+    );
+  },
+  copilotDismiss: (trip_id: string, key: string) =>
+    req<{ ok: true }>(`/trips/${trip_id}/copilot/dismiss`, {
+      method: 'POST',
+      body: JSON.stringify({ key }),
+    }),
+
+  upiLink: (trip_id: string, from_member: string, to_member: string, amount: number) =>
+    req<{ url: string; amount: number; payee_name: string; payee_vpa: string }>(
+      '/upi/link',
+      {
+        method: 'POST',
+        body: JSON.stringify({ trip_id, from_member, to_member, amount }),
+      }
+    ),
+
+  receiptScan: (image_b64: string) =>
+    req<{
+      ok: boolean;
+      merchant?: string;
+      amount?: number | null;
+      currency?: string;
+      category?: string;
+      confidence?: number;
+      error?: string;
+    }>('/receipts/scan', {
+      method: 'POST',
+      body: JSON.stringify({ image_b64 }),
     }),
 
   listDiscover: (category?: string) =>

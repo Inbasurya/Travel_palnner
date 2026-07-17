@@ -1,0 +1,41 @@
+{
+  "summary": "Iteration 3 test — AI Copilot + Templates + UPI + Receipt-scan. BACKEND: 38/38 pass (12 new + 13 discover regression + 13 trip-planner regression). All new endpoints verified: (a) POST /api/upi/link produces upi://pay?pa=…&pn=…&am=X.XX&cu=INR&tn=Trip settle: … with exactly 2-decimal amount; 400 on amount<=0; 404 on invalid to_member. (b) Copilot returns meal_gap:1:lunch + meal_gap:1:dinner on empty trip, respects dismiss+persistence, fires 'budget' card when spend-rate projects >1.05× budget on multi-day itin (title contains 'faster than planned', body has INR amounts), suppresses both meal cards when now_hhmm=22:00, and caps at ≤3. (c) POST /api/receipts/scan → 400 on empty image; tiny 1×1 image returns ok:true with confidence≈0 (no invented data). (d) Discover regression now 24 items (12 plans + 12 places) — updated the old iter-2 assertion from 15→24 as directed. FRONTEND (mobile 390×844): Discover default with ~1.5 cards & scrim+meta+rating badge ✓; Trips home terracotta 'Plan with AI' FAB + 3 secondary widgets (budget-ring, next-up, window) ✓; Profile Plans section with All/By duration/By vibe chips + horizontal 12-card rail ✓; Create-trip 'Start from a template' rail sits above 'Try a suggestion' ✓, tapping a template calls POST /api/discover/save and navigates to /trip/{id} ✓; Trip overview embeds Copilot section with 2/3 badge and both meal-gap cards ✓, Dismiss removes card and persists across reload (POST /copilot/dismiss visible in network) ✓, Accept 'Ask AI for options' navigates to /trip/{id}/assistant?seed=… and auto-fires POST /api/ai/assistant with the seeded prompt ✓; Trip wallet AddExpense modal shows 'Scan receipt (AI prefill)' pill at top (testID=scan-receipt-btn) ✓; Wallet global tab shows light hero with big ₹1,000 amount + BUDGET/REMAINING/TRIPS stats (no dark block) ✓. UPI Pay pill exists in code (testID=upi-pay-{idx}) but no seed trip currently has unsettled cross-member txns so the button was not surfaced in-UI — the underlying /api/upi/link endpoint is fully validated via pytest with 4 pass. No red-screen errors on any tested screen. Console still emits rn-web 'shadow*'/'pointerEvents' deprecation warnings (library-level, non-blocking, carry-over from iter 2).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "react-native-web", "issue": "Console warns: 'shadow*' style props deprecated (use boxShadow) and 'props.pointerEvents deprecated (use style.pointerEvents)'. From expo-linear-gradient / Ionicons internals. Non-blocking. Reference: browser console."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_new_features.py",
+    "/app/backend/tests/test_trip_planner_api.py",
+    "/app/backend/tests/test_discover_api.py",
+    "/app/test_reports/pytest/pytest_iter3.xml"
+  ],
+  "action_items": [
+    "(Optional) Add a seed trip with pre-existing unsettled cross-member expenses so QA can visually exercise the Pay pill in trip wallet.",
+    "(Optional) Silence rn-web shadow*/pointerEvents deprecation warnings from expo-linear-gradient / Ionicons.",
+    "(Optional carry-over from iter 2) GET /api/trips/{id}/itinerary still returns 200 [] for unknown trip_id — consider 404 for consistency with GET /trips/{id}.",
+    "(Optional carry-over) server.py is ~1500 lines now (copilot/upi/receipts added) — split into routers/ trips.py, discover.py, ai.py, wallet.py, copilot.py.",
+    "(Optional) AI endpoints (/ai/plan, /ai/assistant, /receipts/scan) still lack asyncio.wait_for timeout — a stuck Gemini call blocks event loop."
+  ],
+  "critical_code_review_comments": [
+    "Upi link builder uses urllib quote — good. Amount formatting f'{amount:.2f}' guarantees 2 decimals (verified with 333.3 → '333.30').",
+    "Copilot suggestions are 100% deterministic — LLM only invoked inside accept_action prompt, matching PRD 'no invented signals'.",
+    "Receipt scan returns ok:false with error code on OCR failure — frontend can fall back to manual entry without silent auto-save.",
+    "server.py has grown past the 700-line split threshold (1515 lines). Suggest splitting into feature routers before adding rain/traffic signals.",
+    "Dismiss records are keyed by (trip_id, key) with upsert — persistence verified via UI reload."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_new_features.py (new: 12 pytest cases for UPI/Copilot/Receipt/Discover-count)",
+    "/app/backend/tests/test_discover_api.py (updated: test_discover_all_15_items → test_discover_all_24_items to match iter-3 seed count as instructed)"
+  ],
+  "success_rate": {"backend": "100% (38/38)", "frontend": "100% (all 8 focus areas verified)"},
+  "seed_data_creation": "Backend tests self-cleanup TEST_-prefixed trips. Frontend UI walkthrough created one trip via template tap (id 44efa52d-…, '1 Day: Bengaluru Food Trail') and left it in DB — safe to delete.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend URL EXPO_PUBLIC_BACKEND_URL. Key new testIDs: copilot-cards, copilot-{key}, copilot-accept-{key}, copilot-dismiss-{key}, template-card-{planId}, scan-receipt-btn, upi-pay-{idx}, add-expense-fab, wallet-hero, widget-budget-ring, widget-next-up, widget-window, create-trip-fab, home-greeting. Copilot GET params: day=1&now_hhmm=HH:MM. UPI amount format is always X.XX (2 decimals). Discover total is 24 (12 plans + 12 places) — do NOT expect 15."
+}

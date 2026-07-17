@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -27,12 +27,13 @@ const SUGGESTED = [
 ];
 
 export default function AssistantScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, seed } = useLocalSearchParams<{ id: string; seed?: string }>();
   const router = useRouter();
   const [trip, setTrip] = useState<Trip | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [seedFired, setSeedFired] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -51,6 +52,15 @@ export default function AssistantScreen() {
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id])
   );
+
+  // Auto-send seed prompt (from Copilot "Ask AI for options") on first mount.
+  useEffect(() => {
+    if (seed && !seedFired && trip) {
+      setSeedFired(true);
+      send(seed);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seed, trip, seedFired]);
 
   async function send(text?: string) {
     const msg = (text ?? input).trim();

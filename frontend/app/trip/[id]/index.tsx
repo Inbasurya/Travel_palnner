@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { api, Trip, Settlement, ItineraryItem } from '@/src/api';
 import { colors, spacing, radius, fontSizes, formatCurrency, categoryMeta } from '@/src/theme';
 import { haptic } from '@/src/haptics';
+import { CopilotCards } from '@/src/components/CopilotCards';
 
 const DEFAULT_COVER = 'https://images.pexels.com/photos/32109154/pexels-photo-32109154.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940';
 
@@ -189,6 +190,16 @@ export default function TripOverview() {
             })}
           </View>
         )}
+
+        {/* Copilot suggestions (proactive but capped at 3/day, dismissible) */}
+        <CopilotCards
+          tripId={id!}
+          day={1}
+          onAssistant={(prompt) =>
+            router.push({ pathname: `/trip/${id}/assistant`, params: { seed: prompt } } as any)
+          }
+          onOpenWallet={() => router.push(`/trip/${id}/wallet` as any)}
+        />
 
         {/* Travelers */}
         <View style={styles.section}>
