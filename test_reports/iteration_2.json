@@ -1,0 +1,48 @@
+{
+  "summary": "AI Trip Planner MVP re-test (iteration 2). Added dedicated Discover feed test suite (12 cases: full list, category filters, get-by-id, save-place-new-trip, save-place-existing-trip, save-plan-full-trip, error cases). Backend total: 25/26 passed (96%). One assertion failure is a spec/impl mismatch — problem statement says 15 Discover seed items but implementation has 14 (4 famous + 4 hidden + 3 nearby + 3 plans). Frontend: found a CRITICAL red-screen crash on tapping any Discover card ('haptic is not defined' at app/(tabs)/index.tsx:131) — the file used `haptic.tap()` but never imported it from '@/src/haptics'. Fix applied (added missing import). After fix, full flow works: Discover → tap card → sheet opens → Save to new trip → navigates to /trip/{id} → hero image, quick actions (Itinerary/Expenses/Map), budget card, Day 1 preview, travelers, AI FAB all render. Filter chips work (famous=4, hidden=4, nearby=3, plans=3). 4 bottom tabs (Discover/Trips/Wallet/You) present. Discover eyebrow sits above title correctly.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/discover", "issue": "Returns 14 items, but the problem statement / PRD asks for 15 seed items. Add one more curated place (e.g., a 4th 'nearby' or a 4th 'plans') to reach the target count."},
+      {"endpoint": "GET /api/trips/{id}/itinerary", "issue": "Returns 200 with [] for a non-existent trip_id instead of 404 — inconsistent with GET /api/trips/{id} (carry-over from iteration 1)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Discover card onPress", "issue": "`haptic` was called without being imported → runtime ReferenceError red-screen on every Discover card tap, blocking the entire save-to-trip flow. FIXED by adding `import { haptic } from '@/src/haptics';` in app/(tabs)/index.tsx. Please verify no other file has the same missing import.", "testID": "discover-card-*", "priority": "CRITICAL"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "react-native-web", "issue": "Console warns: '\"shadow*\" style props are deprecated. Use \"boxShadow\".' and 'props.pointerEvents is deprecated. Use style.pointerEvents.' Coming from library internals (expo-linear-gradient / Ionicons). Non-blocking."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_trip_planner_api.py",
+    "/app/backend/tests/test_discover_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Add a 15th Discover seed item to match the PRD/problem-statement target count (currently 14).",
+    "Loosen the assertion or expand DISCOVER_SEED in server.py — pick one to align spec with impl.",
+    "(Optional) Change GET /api/trips/{trip_id}/itinerary to 404 when trip is missing, for consistency with GET /trips/{id}.",
+    "(Optional) Audit all `.tsx` files for `haptic.` usage without the corresponding import — testing agent already scanned and none are missing after the fix, but a lint/CI rule would prevent regressions.",
+    "(Optional) Suppress the shadow*/pointerEvents rn-web deprecation warnings."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 950 lines — approaching the 700-line split threshold. Consider extracting routers into trips.py, discover.py, ai.py, wallet.py once past MVP.",
+    "The Discover 'plan' branch in save_discover_to_trip duplicates logic already present in /ai/commit (both build trips + itinerary items). Extract a shared helper `create_trip_with_itinerary(plan, cover, members)`.",
+    "AI endpoints have no server-side timeout — a hanging Gemini call will occupy the event loop. Wrap in asyncio.wait_for(..., timeout=60).",
+    "haptic import was silently missing — TypeScript should have caught this at build time. Confirm strict / noImplicitAny is on in tsconfig; otherwise runtime ReferenceErrors will keep slipping through."
+  ],
+  "updated_files": [
+    "/app/frontend/app/(tabs)/index.tsx (added missing `haptic` import)",
+    "/app/backend/tests/test_discover_api.py (new: 12 test cases for Discover feed + save-to-trip)"
+  ],
+  "success_rate": {"backend": "96% (25/26)", "frontend": "100% after haptic-import fix"},
+  "seed_data_creation": "During frontend re-verification, saved 'Baga Beach' from Discover as a new trip (id 7b47da44-07d6-47e2-af5e-75c457a0cb38). Backend test suites clean up their own TEST_-prefixed trips.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend URL: EXPO_PUBLIC_BACKEND_URL (https://journey-sync-21.preview.emergentagent.com). All routes /api. testID selectors used: discover-card-*, filter-*, save-to-new-trip, sheet-close, tab-icon-{discover|trips|wallet|you}, trip-card-*, empty-create-trip-btn, create-trip-fab, quick-action-*, ai-fab. Discover cards call haptic.tap() so ensure @/src/haptics is imported wherever haptic is used. Mobile viewport 390x844.",
+  "rca_of_issue": "Critical bug: tapping any Discover card triggered 'ReferenceError: haptic is not defined' (app/(tabs)/index.tsx:131). Root cause: the file used the `haptic.tap()` helper on the card Pressable but never imported it from '@/src/haptics.ts' (where the export lives). Repro: open the app, tap any card in the Discover feed → red screen. Fix: added `import { haptic } from '@/src/haptics';` alongside the other src imports in that file. Post-fix: full Discover → save-to-new-trip → trip overview flow verified end-to-end."
+}

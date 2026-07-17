@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { api } from '@/src/api';
 import { colors, spacing, radius, fontSizes, formatCurrency, categoryMeta } from '@/src/theme';
+import { haptic } from '@/src/haptics';
 
 const SUGGESTIONS = [
   '4 friends, Goa, 5 days, ₹30,000 total, from Chennai',
@@ -41,13 +42,16 @@ export default function CreateTripScreen() {
 
   async function generate() {
     if (!prompt.trim()) return;
+    haptic.light();
     setLoading(true);
     setError(null);
     setPlan(null);
     try {
       const p = await api.aiPlan(prompt.trim());
+      haptic.success();
       setPlan(p);
     } catch (e: any) {
+      haptic.warning();
       setError('AI planning failed. Try rephrasing your request.');
       console.log('plan err', e);
     } finally {
@@ -57,6 +61,7 @@ export default function CreateTripScreen() {
 
   async function commit() {
     if (!plan) return;
+    haptic.light();
     setSaving(true);
     try {
       const cover = COVERS[Math.floor(Math.random() * COVERS.length)];
@@ -67,8 +72,10 @@ export default function CreateTripScreen() {
         color: i === 0 ? '#D47A6A' : '#7C9082',
       }));
       const trip = await api.aiCommit(plan, cover, members);
+      haptic.success();
       router.replace(`/trip/${trip.id}`);
     } catch (e: any) {
+      haptic.warning();
       setError('Failed to save trip. Try again.');
       console.log('commit err', e);
     } finally {

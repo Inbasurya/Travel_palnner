@@ -21,9 +21,11 @@ export default function TabsLayout() {
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         tabBarIcon: ({ color, focused }) => {
           let icon: keyof typeof Ionicons.glyphMap = 'compass-outline';
-          if (route.name === 'index') icon = focused ? 'earth' : 'earth-outline';
+          if (route.name === 'index') icon = focused ? 'compass' : 'compass-outline';
+          if (route.name === 'trips') icon = focused ? 'earth' : 'earth-outline';
           if (route.name === 'wallet') icon = focused ? 'wallet' : 'wallet-outline';
-          if (route.name === 'profile') icon = focused ? 'person-circle' : 'person-circle-outline';
+          if (route.name === 'profile')
+            icon = focused ? 'person-circle' : 'person-circle-outline';
           return (
             <View testID={`tab-icon-${route.name}`}>
               <Ionicons name={icon} size={24} color={color} />
@@ -32,7 +34,8 @@ export default function TabsLayout() {
         },
       })}
     >
-      <Tabs.Screen name="index" options={{ title: 'Trips' }} />
+      <Tabs.Screen name="index" options={{ title: 'Discover' }} />
+      <Tabs.Screen name="trips" options={{ title: 'Trips' }} />
       <Tabs.Screen name="wallet" options={{ title: 'Wallet' }} />
       <Tabs.Screen name="profile" options={{ title: 'You' }} />
     </Tabs>

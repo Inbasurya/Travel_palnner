@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api, Trip, Settlement, ItineraryItem } from '@/src/api';
 import { colors, spacing, radius, fontSizes, formatCurrency, categoryMeta } from '@/src/theme';
+import { haptic } from '@/src/haptics';
 
 const DEFAULT_COVER = 'https://images.pexels.com/photos/32109154/pexels-photo-32109154.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940';
 
@@ -61,12 +62,11 @@ export default function TripOverview() {
     { key: 'itinerary', label: 'Itinerary', icon: 'calendar-outline', path: `/trip/${id}/itinerary` },
     { key: 'wallet', label: 'Expenses', icon: 'wallet-outline', path: `/trip/${id}/wallet` },
     { key: 'map', label: 'Map', icon: 'map-outline', path: `/trip/${id}/map` },
-    { key: 'assistant', label: 'Ask AI', icon: 'sparkles-outline', path: `/trip/${id}/assistant` },
   ];
 
   return (
     <View style={styles.root}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xxxl }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
         {/* Hero */}
         <View style={styles.hero}>
           <Image source={trip.cover_url || DEFAULT_COVER} style={styles.heroImg} contentFit="cover" transition={200} />
@@ -207,6 +207,16 @@ export default function TripOverview() {
           </View>
         </View>
       </ScrollView>
+
+      {/* Context-aware AI FAB */}
+      <Pressable
+        testID="ai-fab"
+        style={styles.aiFab}
+        onPress={() => { haptic.light(); router.push(`/trip/${id}/assistant` as any); }}
+      >
+        <Ionicons name="sparkles" size={20} color={colors.onBrandPrimary} />
+        <Text style={styles.aiFabText}>Ask AI</Text>
+      </Pressable>
     </View>
   );
 }
@@ -326,4 +336,23 @@ const styles = StyleSheet.create({
   },
   memberInitial: { fontSize: fontSizes.lg, fontWeight: '800' },
   memberName: { fontSize: fontSizes.sm, color: colors.onSurface, textAlign: 'center' },
+
+  aiFab: {
+    position: 'absolute',
+    right: spacing.lg,
+    bottom: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.brandPrimary,
+    paddingHorizontal: spacing.lg + 2,
+    paddingVertical: spacing.md + 2,
+    borderRadius: radius.pill,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  },
+  aiFabText: { color: colors.onBrandPrimary, fontWeight: '700', fontSize: fontSizes.lg },
 });

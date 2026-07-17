@@ -24,6 +24,7 @@ import {
   formatCurrency,
   expenseCategoryMeta,
 } from '@/src/theme';
+import { haptic } from '@/src/haptics';
 
 export default function WalletScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -73,6 +74,9 @@ export default function WalletScreen() {
 
   const yourNet = youId ? settle.net_by_member[youId] ?? 0 : 0;
   const filteredExp = expenses.filter((e) => filter === 'yours' ? e.payer_id === youId : true);
+  const isAllSettled =
+    expenses.length > 0 &&
+    Object.values(settle.net_by_member).every((v) => Math.abs(v) < 0.5);
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -92,35 +96,48 @@ export default function WalletScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* Net balance card */}
-        <View style={styles.netCard} testID="net-balance-card">
-          <Text style={styles.netLabel}>Your net balance</Text>
-          <Text
-            style={[
-              styles.netAmount,
-              { color: yourNet >= 0 ? colors.success : colors.error },
-            ]}
-          >
-            {yourNet >= 0 ? '+' : ''}{formatCurrency(yourNet, trip.currency)}
-          </Text>
-          <Text style={styles.netSub}>
-            {yourNet > 0.5
-              ? 'You are owed money'
-              : yourNet < -0.5
-              ? 'You owe money'
-              : 'All settled up'}
-          </Text>
-          <View style={styles.netStats}>
-            <View style={styles.netStat}>
-              <Text style={styles.netStatLabel}>Total spent</Text>
-              <Text style={styles.netStatValue}>{formatCurrency(settle.total_spent, trip.currency)}</Text>
+        {/* All-settled celebration */}
+        {isAllSettled && (
+          <View style={styles.settledHero} testID="all-settled-hero">
+            <View style={styles.settledCheck}>
+              <Ionicons name="checkmark" size={40} color={colors.onBrandSecondary} />
             </View>
-            <View style={styles.netStat}>
-              <Text style={styles.netStatLabel}>Members</Text>
-              <Text style={styles.netStatValue}>{trip.members.length}</Text>
+            <Text style={styles.settledTitle}>All settled up.</Text>
+            <Text style={styles.settledSub}>Nothing to pay, nothing to collect.</Text>
+          </View>
+        )}
+
+        {/* Net balance card (hidden when all settled to avoid competing UI) */}
+        {!isAllSettled && (
+          <View style={styles.netCard} testID="net-balance-card">
+            <Text style={styles.netLabel}>Your net balance</Text>
+            <Text
+              style={[
+                styles.netAmount,
+                { color: yourNet >= 0 ? colors.success : colors.error },
+              ]}
+            >
+              {yourNet >= 0 ? '+' : ''}{formatCurrency(yourNet, trip.currency)}
+            </Text>
+            <Text style={styles.netSub}>
+              {yourNet > 0.5
+                ? 'You are owed money'
+                : yourNet < -0.5
+                ? 'You owe money'
+                : 'All even'}
+            </Text>
+            <View style={styles.netStats}>
+              <View style={styles.netStat}>
+                <Text style={styles.netStatLabel}>Total spent</Text>
+                <Text style={styles.netStatValue}>{formatCurrency(settle.total_spent, trip.currency)}</Text>
+              </View>
+              <View style={styles.netStat}>
+                <Text style={styles.netStatLabel}>Members</Text>
+                <Text style={styles.netStatValue}>{trip.members.length}</Text>
+              </View>
             </View>
           </View>
-        </View>
+        )}
 
         {/* Settlement */}
         {settle.transactions.length > 0 && (
@@ -216,7 +233,7 @@ export default function WalletScreen() {
       <Pressable
         testID="add-expense-fab"
         style={styles.fab}
-        onPress={() => setShowAdd(true)}
+        onPress={() => { haptic.light(); setShowAdd(true); }}
       >
         <Ionicons name="add" size={26} color={colors.onBrandPrimary} />
         <Text style={styles.fabText}>Add Expense</Text>
@@ -268,11 +285,13 @@ function AddExpenseModal({
         split_type: 'equal',
         splits: [],
       });
+      haptic.success();
       setDescription('');
       setAmount('');
       setCategory('food');
       onSaved();
     } catch (e: any) {
+      haptic.warning();
       setErr('Failed to save expense');
     } finally {
       setSaving(false);
@@ -409,6 +428,33 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: fontSizes.xl, fontWeight: '800', color: colors.onSurface },
 
   scroll: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+  settledHero: {
+    alignItems: 'center',
+    paddingVertical: spacing.xxl,
+    marginBottom: spacing.md,
+  },
+  settledCheck: {
+    width: 92,
+    height: 92,
+    borderRadius: 46,
+    backgroundColor: colors.brandSecondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.lg,
+    shadowColor: colors.brandSecondary,
+    shadowOpacity: 0.4,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+  },
+  settledTitle: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: colors.onSurface,
+    letterSpacing: -0.5,
+    marginBottom: 4,
+  },
+  settledSub: { fontSize: fontSizes.lg, color: colors.muted },
   netCard: {
     backgroundColor: colors.surfaceInverse,
     borderRadius: radius.lg,

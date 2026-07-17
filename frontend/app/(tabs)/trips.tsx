@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { api, Trip } from '@/src/api';
 import { colors, spacing, radius, fontSizes, formatCurrency } from '@/src/theme';
+import { haptic } from '@/src/haptics';
 
 const FALLBACK_COVERS = [
   'https://images.pexels.com/photos/32109154/pexels-photo-32109154.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940',
@@ -42,27 +43,15 @@ export default function TripsScreen() {
     }
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load])
-  );
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
       <View style={styles.header}>
-        <View>
-          <Text style={styles.hi} testID="home-greeting">Namaste, traveler</Text>
-          <Text style={styles.title}>Your Trips</Text>
-        </View>
-        <Pressable
-          testID="create-trip-btn"
-          style={styles.headerCta}
-          onPress={() => router.push('/create-trip')}
-        >
-          <Ionicons name="sparkles" size={16} color={colors.onBrandPrimary} />
-          <Text style={styles.headerCtaText}>Plan with AI</Text>
-        </Pressable>
+        <Text style={styles.eyebrow} testID="home-greeting">Your trips</Text>
+        <Text style={styles.title}>
+          {trips.length === 0 ? 'Ready when you are.' : trips.length === 1 ? 'One trip on deck.' : trips.length + ' adventures.'}
+        </Text>
       </View>
 
       <ScrollView
@@ -71,10 +60,7 @@ export default function TripsScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => {
-              setRefreshing(true);
-              load();
-            }}
+            onRefresh={() => { setRefreshing(true); load(); }}
             tintColor={colors.brandPrimary}
           />
         }
@@ -84,30 +70,14 @@ export default function TripsScreen() {
             <ActivityIndicator color={colors.brandPrimary} />
           </View>
         ) : trips.length === 0 ? (
-          <View style={styles.emptyBox} testID="empty-trips-state">
-            <View style={styles.emptyIconWrap}>
-              <Ionicons name="map" size={44} color={colors.brandPrimary} />
-            </View>
-            <Text style={styles.emptyTitle}>No trips planned yet</Text>
-            <Text style={styles.emptySubtitle}>
-              Let AI build your next adventure in seconds.
-            </Text>
-            <Pressable
-              testID="empty-create-trip-btn"
-              style={styles.primaryBtn}
-              onPress={() => router.push('/create-trip')}
-            >
-              <Ionicons name="sparkles" size={16} color={colors.onBrandPrimary} />
-              <Text style={styles.primaryBtnText}>Create Trip</Text>
-            </Pressable>
-          </View>
+          <EmptyState onCreate={() => { haptic.light(); router.push('/create-trip'); }} />
         ) : (
           trips.map((trip, idx) => (
             <Pressable
               key={trip.id}
               testID={`trip-card-${trip.id}`}
               style={styles.card}
-              onPress={() => router.push(`/trip/${trip.id}`)}
+              onPress={() => { haptic.tap(); router.push(`/trip/${trip.id}`); }}
             >
               <Image
                 source={trip.cover_url || FALLBACK_COVERS[idx % FALLBACK_COVERS.length]}
@@ -116,38 +86,61 @@ export default function TripsScreen() {
                 transition={200}
               />
               <LinearGradient
-                colors={['rgba(44,43,42,0)', 'rgba(44,43,42,0.85)']}
+                colors={['rgba(44,43,42,0)', 'rgba(44,43,42,0.75)']}
                 style={styles.scrim}
               />
               <View style={styles.cardBody}>
-                <View style={styles.destBadge}>
-                  <Ionicons name="location" size={12} color={colors.brandPrimary} />
-                  <Text style={styles.destBadgeText}>{trip.destination || '—'}</Text>
-                </View>
-                <Text style={styles.cardTitle} numberOfLines={2}>
-                  {trip.name}
-                </Text>
+                <Text style={styles.cardDest}>{trip.destination || '—'}</Text>
+                <Text style={styles.cardTitle} numberOfLines={2}>{trip.name}</Text>
                 <View style={styles.cardMetaRow}>
-                  <View style={styles.cardMeta}>
-                    <Ionicons name="people" size={14} color="rgba(255,255,255,0.8)" />
-                    <Text style={styles.cardMetaText}>
-                      {trip.members.length} {trip.members.length === 1 ? 'traveler' : 'travelers'}
-                    </Text>
-                  </View>
-                  <View style={styles.cardMeta}>
-                    <Ionicons name="wallet" size={14} color="rgba(255,255,255,0.8)" />
-                    <Text style={styles.cardMetaText}>
-                      {formatCurrency(trip.budget, trip.currency)}
-                    </Text>
-                  </View>
+                  <Text style={styles.cardMetaText}>
+                    {trip.members.length} {trip.members.length === 1 ? 'traveler' : 'travelers'}
+                  </Text>
+                  <Text style={styles.cardMetaDot}>·</Text>
+                  <Text style={styles.cardMetaText}>
+                    {formatCurrency(trip.budget, trip.currency)}
+                  </Text>
                 </View>
               </View>
             </Pressable>
           ))
         )}
-        <View style={{ height: spacing.xxxl }} />
+        <View style={{ height: 120 }} />
       </ScrollView>
+
+      {trips.length > 0 && (
+        <Pressable
+          testID="create-trip-fab"
+          style={styles.fab}
+          onPress={() => { haptic.light(); router.push('/create-trip'); }}
+        >
+          <Ionicons name="sparkles" size={20} color={colors.onBrandPrimary} />
+          <Text style={styles.fabText}>Plan with AI</Text>
+        </Pressable>
+      )}
     </SafeAreaView>
+  );
+}
+
+function EmptyState({ onCreate }: { onCreate: () => void }) {
+  return (
+    <View style={styles.empty} testID="empty-trips-state">
+      <View style={styles.emptyIconWrap}>
+        <Ionicons name="airplane" size={36} color={colors.brandPrimary} />
+      </View>
+      <Text style={styles.emptyTitle}>{"Let's plan something."}</Text>
+      <Text style={styles.emptySub}>
+        {"Tell me who, where, and how long — I'll draft the whole trip."}
+      </Text>
+      <Pressable
+        testID="empty-create-trip-btn"
+        style={styles.emptyBtn}
+        onPress={onCreate}
+      >
+        <Ionicons name="sparkles" size={18} color={colors.onBrandPrimary} />
+        <Text style={styles.emptyBtnText}>Plan with AI</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -157,70 +150,52 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     paddingBottom: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
   },
-  hi: { fontSize: fontSizes.sm, color: colors.muted, marginBottom: 2 },
-  title: { fontSize: 28, fontWeight: '800', color: colors.onSurface, letterSpacing: -0.5 },
-  headerCta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.brandPrimary,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
-    borderRadius: radius.pill,
-  },
-  headerCtaText: {
-    color: colors.onBrandPrimary,
-    fontWeight: '700',
-    fontSize: fontSizes.base,
-  },
-  scroll: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  emptyBox: {
-    marginTop: spacing.xxxl,
+  eyebrow: { fontSize: fontSizes.sm, color: colors.muted, marginBottom: 2 },
+  title: { fontSize: 28, fontWeight: '800', color: colors.onSurface, letterSpacing: -0.6 },
+  scroll: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+  emptyBox: { marginTop: spacing.xxxl, alignItems: 'center', paddingHorizontal: spacing.xl },
+  empty: {
+    marginTop: 60,
     alignItems: 'center',
     paddingHorizontal: spacing.xl,
   },
   emptyIconWrap: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
+    width: 96,
+    height: 96,
+    borderRadius: 48,
     backgroundColor: colors.brandTertiary,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.lg,
+    marginBottom: spacing.xl,
   },
   emptyTitle: {
-    fontSize: fontSizes.xl,
-    fontWeight: '700',
+    fontSize: 26,
+    fontWeight: '800',
     color: colors.onSurface,
-    marginBottom: spacing.xs,
+    letterSpacing: -0.4,
+    marginBottom: spacing.sm,
   },
-  emptySubtitle: {
-    fontSize: fontSizes.base,
+  emptySub: {
+    fontSize: fontSizes.lg,
     color: colors.muted,
     textAlign: 'center',
-    marginBottom: spacing.xl,
-    lineHeight: 20,
+    marginBottom: spacing.xxl,
+    lineHeight: 22,
   },
-  primaryBtn: {
+  emptyBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     backgroundColor: colors.brandPrimary,
     paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md + 2,
+    paddingVertical: spacing.md + 4,
     borderRadius: radius.pill,
   },
-  primaryBtnText: {
-    color: colors.onBrandPrimary,
-    fontWeight: '700',
-    fontSize: fontSizes.lg,
-  },
+  emptyBtnText: { color: colors.onBrandPrimary, fontWeight: '700', fontSize: fontSizes.lg },
+
   card: {
-    height: 220,
+    height: 240,
     borderRadius: radius.lg,
     overflow: 'hidden',
     marginBottom: spacing.lg,
@@ -228,46 +203,42 @@ const styles = StyleSheet.create({
   },
   cover: { ...StyleSheet.absoluteFillObject },
   scrim: { ...StyleSheet.absoluteFillObject },
-  cardBody: {
-    flex: 1,
-    padding: spacing.lg,
-    justifyContent: 'flex-end',
-  },
-  destBadge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#FFFFFFEE',
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    marginBottom: spacing.sm,
-  },
-  destBadgeText: {
-    color: colors.onSurface,
+  cardBody: { flex: 1, padding: spacing.xl, justifyContent: 'flex-end' },
+  cardDest: {
+    color: 'rgba(255,255,255,0.85)',
     fontSize: fontSizes.sm,
     fontWeight: '600',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    marginBottom: spacing.xs,
   },
   cardTitle: {
     color: '#fff',
-    fontSize: fontSizes.xxl,
+    fontSize: 28,
     fontWeight: '800',
-    letterSpacing: -0.3,
+    letterSpacing: -0.4,
     marginBottom: spacing.sm,
   },
-  cardMetaRow: {
-    flexDirection: 'row',
-    gap: spacing.lg,
-  },
-  cardMeta: {
+  cardMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  cardMetaText: { color: 'rgba(255,255,255,0.9)', fontSize: fontSizes.base, fontWeight: '500' },
+  cardMetaDot: { color: 'rgba(255,255,255,0.5)', fontSize: fontSizes.base },
+
+  fab: {
+    position: 'absolute',
+    right: spacing.lg,
+    bottom: spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: spacing.sm,
+    backgroundColor: colors.brandPrimary,
+    paddingHorizontal: spacing.lg + 2,
+    paddingVertical: spacing.md + 2,
+    borderRadius: radius.pill,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
   },
-  cardMetaText: {
-    color: '#fff',
-    fontSize: fontSizes.base,
-    fontWeight: '500',
-  },
+  fabText: { color: colors.onBrandPrimary, fontWeight: '700', fontSize: fontSizes.lg },
 });
