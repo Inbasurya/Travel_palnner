@@ -1,0 +1,168 @@
+{
+  "app_name": "AI Trip Planner",
+  "personality": "1 iOS-Native Clean",
+  "personality_one_liner": "A highly readable, premium iOS-native travel companion using warm earthy tones to balance dense itinerary and financial data with an approachable, organic feel.",
+  "color": {
+    "surface": "#F9F8F6",
+    "onSurface": "#2C2B2A",
+    "surfaceSecondary": "#FFFFFF",
+    "onSurfaceSecondary": "#2C2B2A",
+    "surfaceTertiary": "#F0EFEA",
+    "onSurfaceTertiary": "#4A4846",
+    "surfaceInverse": "#2C2B2A",
+    "onSurfaceInverse": "#F9F8F6",
+    "brand": "#D47A6A",
+    "brandPrimary": "#D47A6A",
+    "onBrandPrimary": "#FFFFFF",
+    "brandSecondary": "#7C9082",
+    "onBrandSecondary": "#FFFFFF",
+    "brandTertiary": "#F2E2DF",
+    "onBrandTertiary": "#D47A6A",
+    "success": "#7C9082",
+    "onSuccess": "#FFFFFF",
+    "warning": "#E8B05C",
+    "onWarning": "#2C2B2A",
+    "error": "#C25953",
+    "onError": "#FFFFFF",
+    "info": "#4A4846",
+    "onInfo": "#FFFFFF",
+    "border": "#E5E3DD",
+    "borderStrong": "#D1CEC7",
+    "divider": "#E5E3DD"
+  },
+  "typography": {
+    "displayFontFamily": "Plus Jakarta Sans",
+    "textFontFamily": "Plus Jakarta Sans",
+    "scale": {
+      "sm": 12,
+      "base": 14,
+      "lg": 16,
+      "xl": 20,
+      "2xl": 24
+    }
+  },
+  "spacing": {
+    "rule": "Use iOS-native generous spacing. Group related items tightly (xs/sm) but give generous breathing room between sections (lg/xl). No half-width orphans on grids.",
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32,
+    "3xl": 48
+  },
+  "radius_tokens": {
+    "sm": 6,
+    "md": 12,
+    "lg": 20,
+    "pill": 999
+  },
+  "shadow_tier": "1",
+  "navigation": "bottom_tabs",
+  "icon_set": "Ionicons",
+  "glassmorphism": {
+    "enabled": true,
+    "do's": [
+      "Bottom tab bar",
+      "Sticky headers over scrolling lists (like the day-by-day itinerary)",
+      "Floating action buttons (FABs)",
+      "Featured trip cards with a frosted overlay over the background image",
+      "Bottom sheet drag handles and headers"
+    ],
+    "dont's": [
+      "Form fields",
+      "Every single list row",
+      "Body text regions"
+    ]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "expo-glass-effect",
+      "android": "expo-blur",
+      "low_end_android_fallback": "solid surfaceSecondary"
+    },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "screens": [
+    {
+      "name": "Home / Trips List",
+      "purpose": "A visually inspiring overview of upcoming and past trips alongside global group balance summaries.",
+      "states": {
+        "loading": "Centered spinner",
+        "empty": "Illustration of a map/compass + 'No trips planned yet. Let AI build your next adventure.' + 'Create Trip' CTA.",
+        "error": "Failed to load trips + 'Retry' button."
+      },
+      "layout": "Top: Global net group balance summary (Payable vs Receivable in brandSecondary/error). Middle: Carousel or vertical list of upcoming trip cards. Each card uses a full-bleed photo with a vertical gradient scrim (transparent to ≥70% surfaceInverse) to guarantee text contrast. Bottom: Floating 'Create Trip' button (FAB)."
+    },
+    {
+      "name": "Trip Dashboard (Inside Trip)",
+      "purpose": "The central hub for a single trip, offering quick navigation to the map, itinerary, chat, and expenses.",
+      "states": {
+        "loading": "Centered spinner",
+        "empty": "Should not be empty if trip exists. If components are missing, prompt AI to generate.",
+        "error": "Failed to load trip details + 'Retry' button."
+      },
+      "layout": "Hero image at the top spanning safe-area to 25% screen height, overlaid with trip title and dates via gradient scrim. Underneath: segmented control or sticky pill-row to switch between views (Itinerary, Expenses, Map, Vault). Content scrolls below, header and filters stick using glassmorphism."
+    },
+    {
+      "name": "Itinerary Builder",
+      "purpose": "A day-by-day vertical timeline to view, drag-and-drop, and edit the AI-generated schedule.",
+      "states": {
+        "loading": "Skeleton loaders for day sections",
+        "empty": "Illustration of a calendar + 'Prompt AI to build an itinerary' CTA",
+        "error": "Failed to sync schedule + 'Retry' button."
+      },
+      "layout": "Sticky glass headers for each 'Day'. Timeline dots on the left. Draggable cards (surfaceSecondary) for each location/activity. Cards include categorized icons (bed, fork, map-pin) inside tinted brandTertiary squares. Travel time warnings inline between cards."
+    },
+    {
+      "name": "Interactive Map",
+      "purpose": "Spatial discovery of the itinerary and saved places using categorized, color-coded pins.",
+      "states": {
+        "loading": "Map loads with a subtle pulse animation",
+        "empty": "Map centered on trip location with no pins.",
+        "error": "Map rendering error + 'Reload' button."
+      },
+      "layout": "Full-screen map extending under the top safe-area and bottom tabs. Pins are color-coded (brandSecondary for visited/hotels, brandPrimary for next/restaurants). Interactive popups on tap show basic details and an 'Open in Navigation' button. Floating filter chips overlay the map at the top."
+    },
+    {
+      "name": "Group Expense Tracker",
+      "purpose": "The ultimate settlement tool replacing Splitwise, showing net balances and recent transactions.",
+      "states": {
+        "loading": "Skeleton list of transactions",
+        "empty": "Illustration of a split bill + 'No expenses yet. Add the first group cost!' + 'Add Expense' CTA",
+        "error": "Failed to load expenses + 'Retry' button."
+      },
+      "layout": "Top section: Sticky dashboard showing 'Who owes you' and 'Who you owe' with avatar clusters. Middle section: Filterable list of transactions (All, Yours, Settled). Bottom: Sticky 'Add Expense' CTA with a safe-area clearance. Adding an expense defaults to 'Equal Split' but allows manual adjustments. Auto-settlement summary highlighted with brandSecondary."
+    }
+  ],
+  "images": {
+    "trip_hero_manali": {
+      "url": "https://images.pexels.com/photos/32109154/pexels-photo-32109154.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "dark": "https://images.pexels.com/photos/32109154/pexels-photo-32109154.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "alt": "Group of trekkers hiking through snowy terrain in Hampta Pass, India."
+    },
+    "trip_hero_mumbai": {
+      "url": "https://images.pexels.com/photos/33948766/pexels-photo-33948766.jpeg",
+      "dark": "https://images.pexels.com/photos/33948766/pexels-photo-33948766.jpeg",
+      "alt": "Stunning nighttime landscape of Mumbai's illuminated skyscrapers along Marine Drive."
+    },
+    "group_avatar_placeholder": {
+      "url": "https://images.unsplash.com/photo-1539635278303-d4002c07eae3?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzV8MHwxfHNlYXJjaHwxfHxmcmllbmRzJTIwZ3JvdXAlMjB0cmF2ZWwlMjBzZWxmaWV8ZW58MHx8fHwxNzgyNzQ2MDAzfDA&ixlib=rb-4.1.0&q=85",
+      "dark": "https://images.unsplash.com/photo-1539635278303-d4002c07eae3?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzV8MHwxfHNlYXJjaHwxfHxmcmllbmRzJTIwZ3JvdXAlMjB0cmF2ZWwlMjBzZWxmaWV8ZW58MHx8fHwxNzgyNzQ2MDAzfDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Group of friends taking a selfie"
+    }
+  },
+  "instructions_to_main_agent": [
+    "Strictly follow the color palette. Do NOT introduce blue, indigo, or purple anywhere. Use the terracotta (brandPrimary) and sage green (brandSecondary) palette.",
+    "Implement the gradient-to-dark scrim pattern (Layer 0 image, Layer 1 linear-gradient vertical 0% to 70%+ surfaceInverse, Layer 2 text) for ALL hero images and trip cards to ensure WCAG compliant text contrast.",
+    "Expense splitting screens MUST default to 'Equal Split' but with a highly visible manual edit option. Ensure the 'Payable vs Receivable' dashboard is sticky at the top.",
+    "Use expo-glass-effect or expo-blur for the bottom tab bar, floating action buttons, and sticky headers on scrollable lists.",
+    "Categorized map pins should use Ionicons nested inside a rounded square with brandTertiary background for consistency.",
+    "Implement haptic feedback (using expo-haptics or similar) on all major interactions: Add Expense, toggling tabs, dropping a dragged itinerary item, and checking off tickets.",
+    "For avatars, attempt to fetch user/group pictures where possible. Fallback to initials inside a brandTertiary circle with onBrandTertiary text. NO random generic user icons."
+  ]
+}
