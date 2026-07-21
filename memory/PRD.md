@@ -1,53 +1,37 @@
 # AI Trip Planner — PRD (v1 MVP)
 
 ## One-liner
-An AI travel operating system that combines planning, navigation, group expense splitting, tickets, and memories into a single companion. Replaces Splitwise + Wanderlog + Google Maps + a group chat.
+An AI travel operating system that combines planning, group expense splitting, and a proactive companion. Replaces Splitwise + Wanderlog + Google Maps + group chat.
 
-## Target users
-- Group trip organizers
-- Solo / couple travelers
-- Budget-conscious students
-- International travelers (India-first, INR default)
+## v1 (this build)
 
-## v1 (this build) — Killer subset
+### Screens
+- **Discover** (default tab) — vertical feed of famous, hidden-gem, nearby, and plan cards with scrim + meta row (distance/best time/price) and rating badge. Filter chips: For you / Famous / Hidden gems / Nearby / Plans. Loading skeletons + error retry.
+- **Trips** (home) — active-trip hero + secondary widget stack (budget progress ring, next-up itinerary item, trip window). Single terracotta "Plan with AI" FAB. Empty state.
+- **Wallet** (global) — light hero with ₹ amount, quiet Budget/Remaining/Trips stats. Per-trip progress rows.
+- **You** — Plans library (`All / By duration / By vibe`, 12 curated templates) + settings.
 
-**What ships:**
-1. **Trip creation via AI** — Natural-language prompt ("4 friends, Goa, 5 days, ₹30,000 from Chennai") → structured trip + day-by-day itinerary + budget breakdown + packing list. Gemini 3 Flash.
-2. **Trips list** — Hero cards with cover image, destination, member count, budget.
-3. **Trip dashboard** — Overview with hero, quick actions, budget progress, day-1 preview, travelers.
-4. **Itinerary builder** — Day-chip filter row, timeline cards with category icon + color, delete items.
-5. **Interactive Map (list-based)** — Categorized pins per PRD (hotel/attraction/restaurant/fuel/medical/shopping) with distinct glyph+color, legend, filter chips, place list.
-6. **Budget wallet + Expense tracker** — Per-trip and global. Equal-split expense creation with category + payer selection.
-7. **Auto-settlement** — Debt-simplification algorithm (min transactions). Sticky "Your net balance" card.
-8. **AI travel assistant** — Grounded chat per trip with suggestion chips.
+### Signature features
+- **AI Copilot** (context-aware, capped at 3 dismissible cards/day, real-signal-only):
+  - `budget_overspend` — fires only when projected spend > budget × 1.05. Advisory; never blocks spending.
+  - `meal_gap:lunch|dinner` — fires when no restaurant item covers the meal window.
+  - Rain / traffic signals are on the roadmap until weather + maps integrations are wired — we refuse to fabricate them.
+  - Dismissed suggestions are persisted per-trip and never resurface.
+- **Templates library** — 12 AI-authored plans across durations (1/2/3 day, weekend) and vibes (beach, nightlife, hike, climb, surf, boat, food, resort, romantic). Surfaced in Discover, Profile, and Create-trip. All original content; photos from rights-cleared sources (Unsplash/Pexels). Every place is a real, verifiable location.
+- **Auto-settlement** with debt-simplification (min transactions) + **UPI deep-link** — `upi://pay?pa=...&pn=...&am=X.XX&cu=INR&tn=...`. The app opens the user's own UPI app; it **never moves money**.
+- **Receipt scan** — Gemini vision extracts merchant, amount, category → user confirms before saving. Manual fallback on any failure.
+- **AI planning + assistant** — Gemini 3 Flash. Prompt → structured itinerary + budget breakdown + packing list.
 
-## Stack
-- **Frontend:** Expo Router (SDK 54), React Native, `expo-image`, `expo-linear-gradient`, Ionicons, `react-native-safe-area-context`, `@gorhom/bottom-sheet` (installed for future use).
-- **Backend:** FastAPI + Motor (MongoDB) + `emergentintegrations` for Gemini 3 Flash.
-- **Design:** Terracotta (`#D47A6A`) + Sage Green (`#7C9082`) on warm sand (`#F9F8F6`). System font (Plus Jakarta Sans not loaded to keep bundle simple).
+### Architecture (non-negotiable)
+- All arithmetic (budget, splits, settle-up, projections) is deterministic Python. LLM handles only language/phrasing.
+- No auth (guest device account). Emergent Google Auth deferred.
+- FastAPI + Motor (MongoDB). Expo Router (SDK 54).
 
-## Backend endpoints (`/api`)
-- `POST/GET /trips`, `GET/PATCH/DELETE /trips/{id}`
-- `POST/DELETE /trips/{id}/members`
-- `GET/POST /trips/{id}/itinerary`, `PATCH/DELETE /itinerary/{id}`
-- `GET/POST /trips/{id}/pins`, `DELETE /pins/{id}`
-- `GET/POST /trips/{id}/expenses`, `PATCH/DELETE /expenses/{id}`
-- `GET /trips/{id}/settlement` — returns net balances + minimum transaction list
-- `GET/POST /trips/{id}/tickets`, `DELETE /tickets/{id}`
-- `POST /ai/plan` — Gemini structured itinerary
-- `POST /ai/commit` — persists plan to trip + itinerary rows
-- `POST /ai/assistant` — grounded assistant chat
+## Not in v1 (roadmap)
+- Rain / traffic Copilot signals (needs weather + maps integration).
+- Chat, polls, ticket vault UI (endpoints exist), offline sync.
+- Drag-and-drop itinerary reorder (current: edit + delete items).
+- Live location share, translator, memories, gamification, AR.
 
-## Data model
-- MongoDB collections: `trips`, `itinerary`, `pins`, `expenses`, `tickets`
-- All IDs are UUIDs (strings); `_id` never returned in API responses.
-- Expenses use an equal/custom/percentage split with per-member `share` amounts.
-
-## Auth
-Guest device account only (no login for v1). Emergent Google Auth deferred to v2.
-
-## Not in v1 (deferred)
-- Chat + polls, ticket vault UI (endpoints exist), UPI QR scan, offline sync, real Places API integration, weather intelligence, translator, memories, gamification, AR mode, sustainability.
-
-## Business enhancement (v2 candidate)
-**Group referral loop** — When a trip organizer invites 3 members, everyone gets +5 free AI plans. This drives the network effect described in §8 of the original PRD (whole group joins) at zero paid-ad cost.
+## Business enhancement (candidate for v2)
+Group referral: when a trip organizer invites 3 members, everyone gets +5 free AI plans. Zero-CAC network effect described in the original PRD.
